@@ -105,11 +105,12 @@ $('#auth-out').addEventListener('click',async()=>{await sb.auth.signOut();user=n
 $('#lead')?.addEventListener('submit',e=>{e.preventDefault();$('#auth-email').value=$('#l-mail').value;openAuth(true)});
 $('#new').addEventListener('click',()=>edit(null));$('#f-cancel').addEventListener('click',()=>$('#ed').hidden=true);
 $('#f-agent').addEventListener('click',async()=>{
- const image=photos[0];
+ let image=photos[0];
  if(!image){toast('Ajoute au moins une photo avant de lancer l’agent.');return}
  const btn=$('#f-agent'),out=$('#f-agent-result');
  btn.disabled=true;btn.textContent='🤖 Analyse de la photo…';out.textContent='L’agent examine le produit et prépare une proposition.';
  try{
+  if(!image.startsWith('data:image/')){const response=await fetch(image);if(!response.ok)throw new Error('Impossible de charger cette photo.');const blob=await response.blob();image=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(blob)})}
   const {data,error}=await sb.functions.invoke('listing-agent',{body:{title:$('#f-titre').value,description:$('#f-desc').value,category:$('#f-cat').value,image}});
   if(error)throw error;if(data?.error)throw new Error(data.error);
   if(data.title)$('#f-titre').value=data.title;
