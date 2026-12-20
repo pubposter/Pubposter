@@ -9,7 +9,7 @@ const id=()=>crypto.randomUUID();
 const day=()=>new Date().toISOString().slice(0,10);
 const date=s=>s?new Date(s+'T12:00:00').toLocaleDateString('fr-FR',{day:'numeric',month:'short',year:'numeric'}):'—';
 const plans=[{n:10,p:'9,90'},{n:50,p:'19,90'},{n:100,p:'25,90'},{n:500,p:'45,90'}];
-let user=null,profile=null,client=null,items=[],admin=false,editing=null,photo=null,accounts=[];
+let user=null,profile=null,client=null,items=[],admin=false,editing=null,photo=null,photos=[],accounts=[];
 function toast(t){const e=$('#toast');e.textContent=t;e.hidden=false;setTimeout(()=>e.hidden=true,3200)}
 function status(t,bad=false){$('#mode').textContent=t;$('#mode').classList.toggle('warn',bad)}
 function openAuth(signup=false){$('#auth-box').hidden=false;$('#auth-shade').hidden=false;setAuth(signup?'signup':'login')}
@@ -68,12 +68,12 @@ function route(){
  if(app)render();
 }
 function edit(x){
- editing=x?.id||null;photo=x?.photo||null;
+ editing=x?.id||null;photo=x?.photo||null;photos=x?.photos||(photo?[photo]:[]);
  $('#ed-h').textContent=x?'Modifier une annonce':'Nouvelle annonce';
  $('#f-titre').value=x?.titre||'';$('#f-prix').value=x?.prix??'';$('#f-cat').value=x?.cat||'';$('#f-desc').value=x?.desc||'';
  $('#f-lbc').checked=(x?.plats||['Leboncoin']).includes('Leboncoin');$('#f-vinted').checked=(x?.plats||[]).includes('Vinted');
  $('#f-ville-in').value=(x?.villes||[]).join(', ');$('#f-freq').value=String(x?.freq||3);$('#f-compte').value=x?.compte||'';
- $('#f-prev').hidden=!photo;if(photo)$('#f-prev').src=photo;$('#f-photo').value='';$('#ed').hidden=false;
+ $('#f-photos').innerHTML=photos.map((src,i)=>'<div style="position:relative"><img src="'+src+'" alt="Photo '+(i+1)+'" style="width:82px;height:82px;object-fit:cover;border-radius:10px"><button type="button" class="ghost sm" data-photo-remove="'+i+'" style="position:absolute;right:2px;top:2px;padding:3px 7px">×</button></div>').join('');$('#f-photo').value='';$('#ed').hidden=false;
 }
 $('#auth-open').addEventListener('click',()=>openAuth());
 $('#auth-close').addEventListener('click',closeAuth);$('#auth-shade').addEventListener('click',closeAuth);
@@ -88,18 +88,31 @@ $('#auth-form').addEventListener('submit',async e=>{
 $('#auth-out').addEventListener('click',async()=>{await sb.auth.signOut();user=null;profile=null;client=null;items=[];admin=false;$('#auth-open').hidden=false;$('#auth-out').hidden=true;location.hash='accueil';status('Déconnecté. Vos annonces en ligne restent dans votre compte.');route()});
 $('#lead')?.addEventListener('submit',e=>{e.preventDefault();$('#auth-email').value=$('#l-mail').value;openAuth(true)});
 $('#new').addEventListener('click',()=>edit(null));$('#f-cancel').addEventListener('click',()=>$('#ed').hidden=true);
-$('#f-photo').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,520/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);photo=c.toDataURL('image/jpeg',.72);$('#f-prev').src=photo;$('#f-prev').hidden=false};im.src=r.result};r.readAsDataURL(f)});
+$('#f-ai-title').addEventListener('click',async()=>{
+ const title=$('#f-titre').value.trim();if(!title){toast('Saisis d’abord le titre actuel.');return}
+ const btn=$('#f-ai-title');btn.disabled=true;btn.textContent='✨ Amélioration…';
+ try{const {data,error}=await sb.functions.invoke('rewrite-listing-title',{body:{title,description:$('#f-desc').value,category:$('#f-cat').value}});if(error)throw error;if(data?.error)throw new Error(data.error);if(!data?.title)throw new Error('Aucun titre reçu.');$('#f-titre').value=data.title;toast('Titre amélioré. Vérifie-le avant d’enregistrer.')}
+ catch(err){toast(err.message||'Impossible de générer le titre')}
+ finally{btn.disabled=false;btn.textContent='✨ Améliorer le titre avec l’IA'}
+});
+
+$('#f-photo').addEventListener('change',async e=>{
+ const files=[...e.target.files].slice(0,Math.max(0,6-photos.length));
+ for(const f of files){if(!f.type.startsWith('image/'))continue;const data=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(f)});const src=await new Promise(resolve=>{const im=new Image();im.onload=()=>{const k=Math.min(1,900/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);resolve(c.toDataURL('image/jpeg',.78))};im.src=data});photos.push(src)}
+ $('#f-photos').innerHTML=photos.map((src,i)=>'<div style="position:relative"><img src="'+src+'" alt="Photo '+(i+1)+'" style="width:82px;height:82px;object-fit:cover;border-radius:10px"><button type="button" class="ghost sm" data-photo-remove="'+i+'" style="position:absolute;right:2px;top:2px;padding:3px 7px">×</button></div>').join('');
+ e.target.value='';
+});
 $('#ed').addEventListener('submit',async e=>{
  e.preventDefault();const plats=[...($('#f-lbc').checked?['Leboncoin']:[]),...($('#f-vinted').checked?['Vinted']:[])];if(!plats.length){toast('Choisissez au moins une plateforme');return}
  const villes=$('#f-ville-in').value.split(',').map(x=>x.trim()).filter(Boolean);
- const x={id:editing||id(),titre:$('#f-titre').value.trim(),prix:Number($('#f-prix').value)||0,cat:$('#f-cat').value.trim(),desc:$('#f-desc').value.trim(),plats,villes,freq:Number($('#f-freq').value),compte:$('#f-compte').value,photo,next:editing?(items.find(i=>i.id===editing)?.next||day()):day(),pubs:editing?(items.find(i=>i.id===editing)?.pubs||0):0};
+ const x={id:editing||id(),titre:$('#f-titre').value.trim(),photos,photo:photos[0]||null,prix:Number($('#f-prix').value)||0,cat:$('#f-cat').value.trim(),desc:$('#f-desc').value.trim(),plats,villes,freq:Number($('#f-freq').value),compte:$('#f-compte').value,photo,next:editing?(items.find(i=>i.id===editing)?.next||day()):day(),pubs:editing?(items.find(i=>i.id===editing)?.pubs||0):0};
  try{$('#f-save').disabled=true;await saveItem(x);$('#ed').hidden=true;toast('Annonce enregistrée')}catch(err){toast(err.message)}finally{$('#f-save').disabled=false}
 });
 $('#cf').addEventListener('submit',async e=>{e.preventDefault();accounts.push({id:id(),nom:$('#c-nom').value.trim(),plat:$('#c-plat').value});try{await saveAccounts();$('#c-nom').value='';toast('Compte ajouté')}catch(err){toast(err.message)}});
 document.addEventListener('click',async e=>{
  const b=e.target.closest('button');if(!b)return;const d=b.dataset;
  try{
- if(d.edit)edit(items.find(x=>x.id===d.edit));
+ if(d.photoRemove!==undefined){photos.splice(Number(d.photoRemove),1);$('#f-photos').innerHTML=photos.map((src,i)=>'<div style="position:relative"><img src="'+src+'" alt="Photo '+(i+1)+'" style="width:82px;height:82px;object-fit:cover;border-radius:10px"><button type="button" class="ghost sm" data-photo-remove="'+i+'" style="position:absolute;right:2px;top:2px;padding:3px 7px">×</button></div>').join('')}\n if(d.edit)edit(items.find(x=>x.id===d.edit));
  if(d.copy){const x=items.find(x=>x.id===d.copy);if(x)await navigator.clipboard.writeText(x.titre+'\n\n'+x.desc+'\n\nPrix : '+x.prix+' €');toast('Texte copié')}
  if(d.del){if(confirm('Supprimer cette annonce ?')){const {error}=await sb.from('items').delete().eq('user_id',user.id).eq('id',d.del);if(error)throw error;await load();toast('Annonce supprimée')}}
  if(d.accountDel){accounts=accounts.filter(x=>x.id!==d.accountDel);await saveAccounts()}
