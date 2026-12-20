@@ -1,25 +1,24 @@
 # Pubposter
 
-Application web de gestion des annonces Leboncoin et Vinted.
+Application web française pour organiser les annonces Leboncoin et Vinted.
 
-## Configuration actuelle
-- Front-end HTML/CSS/JavaScript.
-- Supabase Auth pour les comptes e-mail / mot de passe.
-- Données dans `public.profiles`, `public.clients` et `public.items`.
-- Les données d'annonce sont stockées dans `items.data` (JSONB).
-- Les crédits sont consommés côté serveur via RPC sécurisée.
+## Dépôt
+- `index.html` : interface de démarrage, inscription/connexion Supabase et gestion de base des annonces.
+- `supabase/migrations/` : migrations de durcissement et fonctions SQL du projet.
+- Projet Supabase associé : `pqxhylezcjpymzsdzvrl`.
 
-## Déploiement
-Le dépôt peut être publié avec GitHub Pages ou un hébergement statique. Le fichier `index.html` charge Supabase JS depuis jsDelivr.
-Aucune clé `service_role` ou secrète ne doit être placée dans ce dépôt. La clé publishable est destinée au navigateur et la sécurité repose sur RLS.
+## État
+- Authentification e-mail/mot de passe Supabase.
+- Création automatique du profil et du compte client à l'inscription (trigger existant).
+- Données isolées par utilisateur via RLS.
+- Enregistrement et modification des annonces dans `public.items`.
+- Solde de crédits initial de 10 via le trigger d'inscription.
 
-## État fonctionnel
-- Authentification et inscription Supabase : intégrées dans l'interface.
-- Création, modification et consultation des annonces : intégrées.
-- Copie du texte d'une annonce : intégrée.
-- Rédaction IA : à connecter à une fonction serveur.
-- Paiements : non activés.
-- Publication directe automatique sur Leboncoin/Vinted : non implémentée ; l'utilisateur garde la validation manuelle.
+## À terminer avant ouverture commerciale
+- Finaliser l'espace admin (gestion clients et crédits).
+- Rebrancher la rédaction assistée via une Edge Function sécurisée.
+- Ajouter stockage photo Supabase et paiements (Stripe).
+- Tests complets des parcours et politiques RLS.
+- Hébergement et domaine.
 
-## Base de données
-Les migrations ajoutées dans `supabase/migrations` renforcent les droits d'exécution des fonctions et ajoutent les RPC de gestion des paramètres client et des crédits.
+**Important :** l'application ne publie pas automatiquement sur Leboncoin ou Vinted. L'utilisateur garde la main sur la copie et la validation de ses annonces. Ne jamais placer de clé Supabase secrète/service-role dans le navigateur.
