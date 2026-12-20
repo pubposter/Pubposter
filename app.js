@@ -112,7 +112,8 @@ $('#cf').addEventListener('submit',async e=>{e.preventDefault();accounts.push({i
 document.addEventListener('click',async e=>{
  const b=e.target.closest('button');if(!b)return;const d=b.dataset;
  try{
- if(d.photoRemove!==undefined){photos.splice(Number(d.photoRemove),1);$('#f-photos').innerHTML=photos.map((src,i)=>'<div style="position:relative"><img src="'+src+'" alt="Photo '+(i+1)+'" style="width:82px;height:82px;object-fit:cover;border-radius:10px"><button type="button" class="ghost sm" data-photo-remove="'+i+'" style="position:absolute;right:2px;top:2px;padding:3px 7px">×</button></div>').join('')}\n if(d.edit)edit(items.find(x=>x.id===d.edit));
+ if(d.photoRemove!==undefined){photos.splice(Number(d.photoRemove),1);$('#f-photos').innerHTML=photos.map((src,i)=>'<div style="position:relative"><img src="'+src+'" alt="Photo '+(i+1)+'" style="width:82px;height:82px;object-fit:cover;border-radius:10px"><button type="button" class="ghost sm" data-photo-remove="'+i+'" style="position:absolute;right:2px;top:2px;padding:3px 7px">×</button></div>').join('')}
+ if(d.edit)edit(items.find(x=>x.id===d.edit));
  if(d.copy){const x=items.find(x=>x.id===d.copy);if(x)await navigator.clipboard.writeText(x.titre+'\n\n'+x.desc+'\n\nPrix : '+x.prix+' €');toast('Texte copié')}
  if(d.del){if(confirm('Supprimer cette annonce ?')){const {error}=await sb.from('items').delete().eq('user_id',user.id).eq('id',d.del);if(error)throw error;await load();toast('Annonce supprimée')}}
  if(d.accountDel){accounts=accounts.filter(x=>x.id!==d.accountDel);await saveAccounts()}
