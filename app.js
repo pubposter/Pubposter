@@ -49,7 +49,23 @@ async function load(){
  status('Connecté · vos annonces sont enregistrées dans votre espace.');
  render();if(admin)await loadAdmin();route();
 }
-async function saveItem(x){const {error}=await sb.from('items').upsert({id:x.id,user_id:user.id,data:x,updated_at:new Date().toISOString()});if(error)throw error;await load()}
+async function saveItem(x){
+ const stored=[];
+ for(const src of (x.photos||[])){
+  if(typeof src==='string'&&src.startsWith('data:image/')){
+   const blob=await (await fetch(src)).blob();
+   const path=user.id+'/'+x.id+'/'+crypto.randomUUID()+'.jpg';
+   const {error:uploadError}=await sb.storage.from('listing-photos').upload(path,blob,{contentType:'image/jpeg',upsert:false});
+   if(uploadError)throw uploadError;
+   const {data}=sb.storage.from('listing-photos').getPublicUrl(path);
+   stored.push(data.publicUrl);
+  }else if(typeof src==='string'&&src) stored.push(src);
+ }
+ x.photos=stored;x.photo=stored[0]||null;
+ const {error}=await sb.from('items').upsert({id:x.id,user_id:user.id,data:x,updated_at:new Date().toISOString()});
+ if(error)throw error;
+ await load();
+}
 async function saveAccounts(){const {error}=await sb.rpc('pubposter_update_client_settings',{p_comptes:accounts,p_demande:null,p_demande_at:null});if(error)throw error;await load()}
 async function loadAdmin(){
  const {data,error}=await sb.from('clients').select('*');
