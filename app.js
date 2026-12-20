@@ -104,6 +104,21 @@ $('#auth-form').addEventListener('submit',async e=>{
 $('#auth-out').addEventListener('click',async()=>{await sb.auth.signOut();user=null;profile=null;client=null;items=[];admin=false;$('#auth-open').hidden=false;$('#auth-out').hidden=true;location.hash='accueil';status('Déconnecté. Vos annonces en ligne restent dans votre compte.');route()});
 $('#lead')?.addEventListener('submit',e=>{e.preventDefault();$('#auth-email').value=$('#l-mail').value;openAuth(true)});
 $('#new').addEventListener('click',()=>edit(null));$('#f-cancel').addEventListener('click',()=>$('#ed').hidden=true);
+$('#f-agent').addEventListener('click',async()=>{
+ const image=photos[0];
+ if(!image){toast('Ajoute au moins une photo avant de lancer l’agent.');return}
+ const btn=$('#f-agent'),out=$('#f-agent-result');
+ btn.disabled=true;btn.textContent='🤖 Analyse de la photo…';out.textContent='L’agent examine le produit et prépare une proposition.';
+ try{
+  const {data,error}=await sb.functions.invoke('listing-agent',{body:{title:$('#f-titre').value,description:$('#f-desc').value,category:$('#f-cat').value,image}});
+  if(error)throw error;if(data?.error)throw new Error(data.error);
+  if(data.title)$('#f-titre').value=data.title;
+  const q=data.image_search_query||data.product_summary||'';
+  out.innerHTML='<b>Produit identifié :</b> '+esc(data.product_summary||'Analyse terminée')+(q?'<br><a href="https://www.google.com/search?tbm=isch&q='+encodeURIComponent(q)+'" target="_blank" rel="noopener">Voir des images de référence similaires ↗</a>':'')+'<br><span class="warn">Les images de référence ne remplacent pas les photos réelles de ton article.</span>';
+  toast('Analyse terminée : vérifie le titre proposé.');
+ }catch(err){out.textContent=err.message||'L’agent IA est indisponible.';toast(out.textContent)}
+ finally{btn.disabled=false;btn.textContent='🤖 Analyser mon annonce avec l’agent IA'}
+});
 $('#f-ai-title').addEventListener('click',async()=>{
  const title=$('#f-titre').value.trim();if(!title){toast('Saisis d’abord le titre actuel.');return}
  const btn=$('#f-ai-title');btn.disabled=true;btn.textContent='✨ Amélioration…';
