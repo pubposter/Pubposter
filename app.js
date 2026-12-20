@@ -116,7 +116,8 @@ document.addEventListener('click',async e=>{
  if(d.edit)edit(items.find(x=>x.id===d.edit));
  if(d.copy){const x=items.find(x=>x.id===d.copy);if(x)await navigator.clipboard.writeText(x.titre+'\n\n'+x.desc+'\n\nPrix : '+x.prix+' €');toast('Texte copié')}
  if(d.del){if(confirm('Supprimer cette annonce ?')){const {error}=await sb.from('items').delete().eq('user_id',user.id).eq('id',d.del);if(error)throw error;await load();toast('Annonce supprimée')}}
- if(d.accountOpen){window.open(d.accountOpen==='Vinted'?'https://www.vinted.fr/':'https://www.leboncoin.fr/','_blank','noopener')}\n if(d.accountDel){accounts=accounts.filter(x=>x.id!==d.accountDel);await saveAccounts()}
+ if(d.accountOpen){window.open(d.accountOpen==='Vinted'?'https://www.vinted.fr/':'https://www.leboncoin.fr/','_blank','noopener')}
+ if(d.accountDel){accounts=accounts.filter(x=>x.id!==d.accountDel);await saveAccounts()}
  if(d.open){const x=items.find(x=>x.id===d.open);await navigator.clipboard.writeText(x.titre+'\n\n'+x.desc+'\n\nPrix : '+x.prix+' €');window.open(d.platform==='Vinted'?'https://www.vinted.fr/items/new':'https://www.leboncoin.fr/deposer-une-annonce','_blank','noopener');toast('Texte copié : collez-le dans la plateforme')}
  if(d.done){const x=items.find(x=>x.id===d.done),n=(x.plats||[]).reduce((s,p)=>s+(p==='Leboncoin'?Math.max(1,(x.villes||[]).length):1),0);const {data,error}=await sb.rpc('consume_pubposter_credits',{p_amount:n});if(error)throw error;x.pubs=(x.pubs||0)+n;x.next=new Date(Date.now()+x.freq*86400000).toISOString().slice(0,10);await sb.from('items').update({data:x,updated_at:new Date().toISOString()}).eq('id',x.id).eq('user_id',user.id);await load();toast(n+' crédit(s) utilisé(s)')}
  if(d.buy){const {error}=await sb.rpc('pubposter_update_client_settings',{p_comptes:null,p_demande:Number(d.buy),p_demande_at:new Date().toISOString()});if(error)throw error;await load();toast('Demande envoyée')}
