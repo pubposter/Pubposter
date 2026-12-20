@@ -72,7 +72,7 @@ function edit(x){
  $('#ed-h').textContent=x?'Modifier une annonce':'Nouvelle annonce';
  $('#f-titre').value=x?.titre||'';$('#f-prix').value=x?.prix??'';$('#f-cat').value=x?.cat||'';$('#f-desc').value=x?.desc||'';
  $('#f-lbc').checked=(x?.plats||['Leboncoin']).includes('Leboncoin');$('#f-vinted').checked=(x?.plats||[]).includes('Vinted');
- $('#f-ville-in').value=(x?.villes||[]).join(', ');$('#f-freq').value=String(x?.freq||3);$('#f-compte').value=x?.compte||'';
+ $('#f-ville-in').value=(x?.villes||[]).join(', ');$('#f-lbc-url').value=x?.lbcUrl||'';$('#f-freq').value=String(x?.freq||3);$('#f-compte').value=x?.compte||'';
  $('#f-photos').innerHTML=photos.map((src,i)=>'<div style="position:relative"><img src="'+src+'" alt="Photo '+(i+1)+'" style="width:82px;height:82px;object-fit:cover;border-radius:10px"><button type="button" class="ghost sm" data-photo-remove="'+i+'" style="position:absolute;right:2px;top:2px;padding:3px 7px">×</button></div>').join('');$('#f-photo').value='';$('#ed').hidden=false;
 }
 $('#auth-open').addEventListener('click',()=>openAuth());
@@ -105,7 +105,7 @@ $('#f-photo').addEventListener('change',async e=>{
 $('#ed').addEventListener('submit',async e=>{
  e.preventDefault();const plats=[...($('#f-lbc').checked?['Leboncoin']:[]),...($('#f-vinted').checked?['Vinted']:[])];if(!plats.length){toast('Choisissez au moins une plateforme');return}
  const villes=$('#f-ville-in').value.split(',').map(x=>x.trim()).filter(Boolean);
- const x={id:editing||id(),titre:$('#f-titre').value.trim(),photos,photo:photos[0]||null,prix:Number($('#f-prix').value)||0,cat:$('#f-cat').value.trim(),desc:$('#f-desc').value.trim(),plats,villes,freq:Number($('#f-freq').value),compte:$('#f-compte').value,photo,next:editing?(items.find(i=>i.id===editing)?.next||day()):day(),pubs:editing?(items.find(i=>i.id===editing)?.pubs||0):0};
+ const lbcUrl=$('#f-lbc-url').value.trim();if(lbcUrl&&!/^https:\/\/(www\.)?leboncoin\.fr\//i.test(lbcUrl)){toast('Colle un lien Leboncoin valide commençant par https://www.leboncoin.fr/');return}const x={id:editing||id(),titre:$('#f-titre').value.trim(),lbcUrl,photos,photo:photos[0]||null,prix:Number($('#f-prix').value)||0,cat:$('#f-cat').value.trim(),desc:$('#f-desc').value.trim(),plats,villes,freq:Number($('#f-freq').value),compte:$('#f-compte').value,photo,next:editing?(items.find(i=>i.id===editing)?.next||day()):day(),pubs:editing?(items.find(i=>i.id===editing)?.pubs||0):0};
  try{$('#f-save').disabled=true;await saveItem(x);$('#ed').hidden=true;toast('Annonce enregistrée')}catch(err){toast(err.message)}finally{$('#f-save').disabled=false}
 });
 $('#cf').addEventListener('submit',async e=>{e.preventDefault();accounts.push({id:id(),nom:$('#c-nom').value.trim(),plat:$('#c-plat').value});try{await saveAccounts();$('#c-nom').value='';toast('Compte ajouté')}catch(err){toast(err.message)}});
