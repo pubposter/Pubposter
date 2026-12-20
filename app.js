@@ -1,0 +1,116 @@
+(() => {
+'use strict';
+const URL='https://pqxhylezcjpymzsdzvrl.supabase.co';
+const KEY='sb_publishable_EqCg_2EpFArptJ6lfDr0mg_Y8-MPA2a';
+const sb=window.supabase?.createClient(URL,KEY);
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const id=()=>crypto.randomUUID();
+const day=()=>new Date().toISOString().slice(0,10);
+const date=s=>s?new Date(s+'T12:00:00').toLocaleDateString('fr-FR',{day:'numeric',month:'short',year:'numeric'}):'—';
+const plans=[{n:10,p:'9,90'},{n:50,p:'19,90'},{n:100,p:'25,90'},{n:500,p:'45,90'}];
+let user=null,profile=null,client=null,items=[],admin=false,editing=null,photo=null,accounts=[];
+function toast(t){const e=$('#toast');e.textContent=t;e.hidden=false;setTimeout(()=>e.hidden=true,3200)}
+function status(t,bad=false){$('#mode').textContent=t;$('#mode').classList.toggle('warn',bad)}
+function openAuth(signup=false){$('#auth-box').hidden=false;$('#auth-shade').hidden=false;setAuth(signup?'signup':'login')}
+function closeAuth(){$('#auth-box').hidden=true;$('#auth-shade').hidden=true}
+function setAuth(m){$('#auth-title').textContent=m==='login'?'Connexion':'Créer un compte';$('#auth-submit').textContent=m==='login'?'Se connecter':'Créer mon compte';$('#auth-toggle').textContent=m==='login'?'Créer un compte':'J’ai déjà un compte';$('#auth-name').hidden=m==='login';$('#auth-name-label').hidden=m==='login';$('#auth-name').required=m==='signup';$('#auth-password').autocomplete=m==='login'?'current-password':'new-password';$('#auth-info').textContent=''}
+function showView(v){if(!user&&['aujourdhui','annonces','messages','comptes','abonnement','admin'].includes(v)){openAuth();return}location.hash=v}
+function render(){
+ const count=items.length, due=items.filter(x=>(x.next||'')<=day()), pubs=items.reduce((a,x)=>a+Number(x.pubs||0),0);
+ $('#cred').textContent=(client?.credits??0)+' crédits';
+ $('#kpis').innerHTML=[[due.length,'annonces à traiter'],[client?.credits??0,'crédits restants'],[pubs,'publications réalisées']].map(([n,l])=>'<div class="kpi"><b>'+n+'</b>'+l+'</div>').join('');
+ $('#d-title').textContent=due.length?'Vos annonces à publier':'Votre planning est à jour';
+ $('#due').innerHTML=due.length?due.map(cardToday).join(''):'<p class="note">Aucune publication à faire aujourd’hui. Ajoutez une annonce pour commencer.</p>';
+ $('#soon').innerHTML=items.filter(x=>(x.next||'')>day()).sort((a,b)=>a.next.localeCompare(b.next)).map(x=>'<div class="card"><div><b>'+esc(x.titre)+'</b><div class="meta">Prochaine date : '+date(x.next)+'</div></div></div>').join('')||'<p class="note">Aucune autre publication programmée.</p>';
+ $('#list').innerHTML=items.length?items.map(x=>'<div class="card"><div><b>'+esc(x.titre)+'</b><div class="meta">'+esc(x.prix)+' € · '+esc((x.plats||[]).join(' / '))+' · prochaine : '+date(x.next)+'</div><div class="row"><button class="ghost sm" data-edit="'+esc(x.id)+'">Modifier</button><button class="ghost sm" data-copy="'+esc(x.id)+'">Copier</button><button class="ghost sm" data-del="'+esc(x.id)+'">Supprimer</button></div></div></div>').join(''):'<p class="note">Aucune annonce enregistrée.</p>';
+ $('#cl').innerHTML=accounts.map(a=>'<div class="card"><div><b>'+esc(a.nom)+'</b><div class="meta">'+esc(a.plat)+'</div></div><button class="ghost sm" data-account-del="'+esc(a.id)+'">Retirer</button></div>').join('')||'<p class="note">Ajoutez un compte Leboncoin ou Vinted.</p>';
+ $('#f-compte').innerHTML='<option value="">Aucun compte associé</option>'+accounts.map(a=>'<option value="'+esc(a.id)+'">'+esc(a.nom)+'</option>').join('');
+ $('#m-item').innerHTML=items.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.titre)+'</option>').join('');
+ $('#a-cred').textContent=client?.credits??0;
+ $('#a-plan').textContent=client?.demande?'Demande en attente : '+client.demande+' crédits.':'1 crédit = 1 publication. Demandez une recharge depuis votre espace.';
+ $('#a-plans').innerHTML=plans.map(p=>'<div class="plan"><h3>'+p.n+' crédits</h3><div class="p">'+p.p+' €<small> / pack</small></div><button class="sm" data-buy="'+p.n+'">Demander</button></div>').join('');
+ $('#a-note').textContent='Le paiement en ligne sera ajouté après validation de la version de lancement. Les demandes sont traitées par Pubposter.';
+ $('#n-adm').hidden=!admin;$('#t-adm').hidden=!admin;
+}
+function cardToday(x){const places=(x.villes||[]).join(', ');return '<div class="card"><div><b>'+esc(x.titre)+'</b><div class="meta">'+esc(x.prix)+' € · '+esc(places)+'</div><p class="note">'+esc(x.desc||'')+'</p><div class="row">'+(x.plats||[]).map(p=>'<button class="sm" data-open="'+esc(x.id)+'" data-platform="'+esc(p)+'">Copier et ouvrir '+esc(p)+'</button>').join('')+'<button class="ghost sm" data-done="'+esc(x.id)+'">Marquer publié</button></div></div></div>'}
+async function load(){
+ if(!user)return;
+ status('Chargement de votre espace sécurisé…');
+ const [p,c,it]=await Promise.all([
+  sb.from('profiles').select('*').eq('id',user.id).single(),
+  sb.from('clients').select('*').eq('user_id',user.id).single(),
+  sb.from('items').select('*').eq('user_id',user.id).order('updated_at',{ascending:false})
+ ]);
+ if(p.error||c.error||it.error){status('Impossible de charger votre espace. Réessayez.',true);toast((p.error||c.error||it.error).message);return}
+ profile=p.data;client=c.data;admin=profile.role==='admin';accounts=Array.isArray(client.comptes)?client.comptes:[];
+ items=(it.data||[]).map(r=>({...r.data,id:r.id}));
+ $('#auth-open').hidden=true;$('#auth-out').hidden=false;
+ status('Connecté · vos annonces sont enregistrées dans votre espace.');
+ render();if(admin)await loadAdmin();route();
+}
+async function saveItem(x){const {error}=await sb.from('items').upsert({id:x.id,user_id:user.id,data:x,updated_at:new Date().toISOString()});if(error)throw error;await load()}
+async function saveAccounts(){const {error}=await sb.rpc('pubposter_update_client_settings',{p_comptes:accounts,p_demande:null,p_demande_at:null});if(error)throw error;await load()}
+async function loadAdmin(){
+ const {data,error}=await sb.from('clients').select('*');
+ if(error){toast(error.message);return}
+ const list=data||[];
+ $('#ad-kpis').innerHTML=[[list.length,'clients'],[list.reduce((s,x)=>s+(x.n_items||0),0),'annonces'],[list.reduce((s,x)=>s+(x.pubs||0),0),'publications'],[list.filter(x=>x.demande).length,'demandes de crédits']].map(([n,l])=>'<div class="kpi"><b>'+n+'</b>'+l+'</div>').join('');
+ $('#ad-list').innerHTML=list.map(c=>'<div class="card"><div><b>Client '+esc(c.user_id.slice(0,8))+'</b><div class="meta">'+c.credits+' crédits · '+c.n_items+' annonces · '+(c.demande?'demande '+c.demande+' crédits':'aucune demande')+'</div><div class="row">'+plans.map(p=>'<button class="ghost sm" data-add="'+p.n+'" data-user="'+c.user_id+'">+ '+p.n+'</button>').join('')+'</div></div></div>').join('')||'<p>Aucun client pour le moment.</p>';
+}
+function route(){
+ const h=location.hash.slice(1)||'accueil',app=['aujourdhui','annonces','messages','comptes','abonnement','admin'].includes(h);
+ $$('[data-view]').forEach(x=>x.hidden=x.dataset.view!==(app?'app':'accueil'));
+ if(app&&!user){openAuth();location.hash='accueil';return}
+ if(h==='admin'&&!admin){location.hash='aujourdhui';return}
+ $('#n-acc').classList.toggle('on',!app);$('#n-app').classList.toggle('on',app&&h!=='admin');$('#n-adm').classList.toggle('on',h==='admin');
+ $$('[data-tab]').forEach(x=>x.hidden=x.dataset.tab!==h);$$('.tabs a').forEach(x=>x.classList.toggle('on',x.dataset.t===h));
+ if(app)render();
+}
+function edit(x){
+ editing=x?.id||null;photo=x?.photo||null;
+ $('#ed-h').textContent=x?'Modifier une annonce':'Nouvelle annonce';
+ $('#f-titre').value=x?.titre||'';$('#f-prix').value=x?.prix??'';$('#f-cat').value=x?.cat||'';$('#f-desc').value=x?.desc||'';
+ $('#f-lbc').checked=(x?.plats||['Leboncoin']).includes('Leboncoin');$('#f-vinted').checked=(x?.plats||[]).includes('Vinted');
+ $('#f-ville-in').value=(x?.villes||[]).join(', ');$('#f-freq').value=String(x?.freq||3);$('#f-compte').value=x?.compte||'';
+ $('#f-prev').hidden=!photo;if(photo)$('#f-prev').src=photo;$('#f-photo').value='';$('#ed').hidden=false;
+}
+$('#auth-open').addEventListener('click',()=>openAuth());
+$('#auth-close').addEventListener('click',closeAuth);$('#auth-shade').addEventListener('click',closeAuth);
+$('#auth-toggle').addEventListener('click',()=>setAuth($('#auth-name').hidden?'signup':'login'));
+$('#auth-form').addEventListener('submit',async e=>{
+ e.preventDefault();const btn=$('#auth-submit');btn.disabled=true;const email=$('#auth-email').value.trim(),password=$('#auth-password').value;
+ const r=$('#auth-name').hidden?await sb.auth.signInWithPassword({email,password}):await sb.auth.signUp({email,password,options:{data:{display_name:$('#auth-name').value.trim()}}});
+ btn.disabled=false;if(r.error){$('#auth-info').textContent=r.error.message;return}
+ if(!r.data.session){$('#auth-info').textContent='Compte créé. Vérifiez votre e-mail pour confirmer votre adresse, puis connectez-vous.';return}
+ closeAuth();user=r.data.user;await load();
+});
+$('#auth-out').addEventListener('click',async()=>{await sb.auth.signOut();user=null;profile=null;client=null;items=[];admin=false;$('#auth-open').hidden=false;$('#auth-out').hidden=true;location.hash='accueil';status('Déconnecté. Vos annonces en ligne restent dans votre compte.');route()});
+$('#lead').addEventListener('submit',e=>{e.preventDefault();$('#auth-email').value=$('#l-mail').value;openAuth(true)});
+$('#new').addEventListener('click',()=>edit(null));$('#f-cancel').addEventListener('click',()=>$('#ed').hidden=true);
+$('#f-photo').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,520/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);photo=c.toDataURL('image/jpeg',.72);$('#f-prev').src=photo;$('#f-prev').hidden=false};im.src=r.result};r.readAsDataURL(f)});
+$('#ed').addEventListener('submit',async e=>{
+ e.preventDefault();const plats=[...($('#f-lbc').checked?['Leboncoin']:[]),...($('#f-vinted').checked?['Vinted']:[])];if(!plats.length){toast('Choisissez au moins une plateforme');return}
+ const villes=$('#f-ville-in').value.split(',').map(x=>x.trim()).filter(Boolean);
+ const x={id:editing||id(),titre:$('#f-titre').value.trim(),prix:Number($('#f-prix').value)||0,cat:$('#f-cat').value.trim(),desc:$('#f-desc').value.trim(),plats,villes,freq:Number($('#f-freq').value),compte:$('#f-compte').value,photo,next:editing?(items.find(i=>i.id===editing)?.next||day()):day(),pubs:editing?(items.find(i=>i.id===editing)?.pubs||0):0};
+ try{$('#f-save').disabled=true;await saveItem(x);$('#ed').hidden=true;toast('Annonce enregistrée')}catch(err){toast(err.message)}finally{$('#f-save').disabled=false}
+});
+$('#cf').addEventListener('submit',async e=>{e.preventDefault();accounts.push({id:id(),nom:$('#c-nom').value.trim(),plat:$('#c-plat').value});try{await saveAccounts();$('#c-nom').value='';toast('Compte ajouté')}catch(err){toast(err.message)}});
+document.addEventListener('click',async e=>{
+ const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ try{
+ if(d.edit)edit(items.find(x=>x.id===d.edit));
+ if(d.copy){const x=items.find(x=>x.id===d.copy);if(x)await navigator.clipboard.writeText(x.titre+'\n\n'+x.desc+'\n\nPrix : '+x.prix+' €');toast('Texte copié')}
+ if(d.del){if(confirm('Supprimer cette annonce ?')){const {error}=await sb.from('items').delete().eq('user_id',user.id).eq('id',d.del);if(error)throw error;await load();toast('Annonce supprimée')}}
+ if(d.accountDel){accounts=accounts.filter(x=>x.id!==d.accountDel);await saveAccounts()}
+ if(d.open){const x=items.find(x=>x.id===d.open);await navigator.clipboard.writeText(x.titre+'\n\n'+x.desc+'\n\nPrix : '+x.prix+' €');window.open(d.platform==='Vinted'?'https://www.vinted.fr/items/new':'https://www.leboncoin.fr/deposer-une-annonce','_blank','noopener');toast('Texte copié : collez-le dans la plateforme')}
+ if(d.done){const x=items.find(x=>x.id===d.done),n=(x.plats||[]).reduce((s,p)=>s+(p==='Leboncoin'?Math.max(1,(x.villes||[]).length):1),0);const {data,error}=await sb.rpc('consume_pubposter_credits',{p_amount:n});if(error)throw error;x.pubs=(x.pubs||0)+n;x.next=new Date(Date.now()+x.freq*86400000).toISOString().slice(0,10);await sb.from('items').update({data:x,updated_at:new Date().toISOString()}).eq('id',x.id).eq('user_id',user.id);await load();toast(n+' crédit(s) utilisé(s)')}
+ if(d.buy){const {error}=await sb.rpc('pubposter_update_client_settings',{p_comptes:null,p_demande:Number(d.buy),p_demande_at:new Date().toISOString()});if(error)throw error;await load();toast('Demande envoyée')}
+ if(d.add&&admin){const {error}=await sb.from('clients').update({credits:undefined}).eq('user_id',d.user);if(error)throw error;toast('Recharge à finaliser depuis administration sécurisée')}
+ }catch(err){toast(err.message||'Une erreur est survenue')}
+});
+$('#f-ai').addEventListener('click',()=>toast('La rédaction assistée IA sera activée après le branchement du service IA.'));
+$('#m-go').addEventListener('click',()=>toast('La rédaction assistée IA sera activée après le branchement du service IA.'));
+$('#m-copy').addEventListener('click',async()=>{if($('#m-out').value)await navigator.clipboard.writeText($('#m-out').value);toast('Réponse copiée')});
+(async()=>{if(!sb){status('Connexion indisponible : bibliothèque Supabase non chargée.',true);return}const {data:{session}}=await sb.auth.getSession();if(session){user=session.user;await load()}else status('Bienvenue sur Pubposter. Créez votre compte pour commencer.');sb.auth.onAuthStateChange((_e,s)=>{if(s&&!user){user=s.user;load()}else if(!s&&user){user=null;route()}});route()})();
+})();
