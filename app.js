@@ -31,7 +31,7 @@ function render(){
  $('#a-plan').textContent=client?.demande?'Demande en attente : '+client.demande+' crédits.':'1 crédit = 1 publication. Demandez une recharge depuis votre espace.';
  $('#a-plans').innerHTML=plans.map(p=>'<div class="plan"><h3>'+p.n+' crédits</h3><div class="p">'+p.p+' €<small> / pack</small></div><button class="sm" data-buy="'+p.n+'">Demander</button></div>').join('');
  $('#a-note').textContent='Le paiement en ligne sera ajouté après validation de la version de lancement. Les demandes sont traitées par Pubposter.';
- $('#n-adm').hidden=!admin;$('#t-adm').hidden=!admin;
+ if($('#n-adm'))$('#n-adm').hidden=!admin;$('#t-adm').hidden=!admin;
 }
 function cardToday(x){const places=(x.villes||[]).join(', ');return '<div class="card"><div><b>'+esc(x.titre)+'</b><div class="meta">'+esc(x.prix)+' € · '+esc(places)+'</div><p class="note">'+esc(x.desc||'')+'</p><div class="row">'+(x.plats||[]).map(p=>'<button class="sm" data-open="'+esc(x.id)+'" data-platform="'+esc(p)+'">Copier et ouvrir '+esc(p)+'</button>').join('')+'<button class="ghost sm" data-done="'+esc(x.id)+'">Marquer publié</button></div></div></div>'}
 async function load(){
@@ -63,7 +63,7 @@ function route(){
  $$('[data-view]').forEach(x=>x.hidden=x.dataset.view!==(app?'app':'accueil'));
  if(app&&!user){openAuth();location.hash='accueil';return}
  if(h==='admin'&&!admin){location.hash='aujourdhui';return}
- $('#n-acc').classList.toggle('on',!app);$('#n-app').classList.toggle('on',app&&h!=='admin');$('#n-adm').classList.toggle('on',h==='admin');
+ $('#n-acc')?.classList.toggle('on',!app);$('#n-app')?.classList.toggle('on',app&&h!=='admin');$('#n-adm')?.classList.toggle('on',h==='admin');
  $$('[data-tab]').forEach(x=>x.hidden=x.dataset.tab!==h);$$('.tabs a').forEach(x=>x.classList.toggle('on',x.dataset.t===h));
  if(app)render();
 }
@@ -86,7 +86,7 @@ $('#auth-form').addEventListener('submit',async e=>{
  closeAuth();user=r.data.user;await load();
 });
 $('#auth-out').addEventListener('click',async()=>{await sb.auth.signOut();user=null;profile=null;client=null;items=[];admin=false;$('#auth-open').hidden=false;$('#auth-out').hidden=true;location.hash='accueil';status('Déconnecté. Vos annonces en ligne restent dans votre compte.');route()});
-$('#lead').addEventListener('submit',e=>{e.preventDefault();$('#auth-email').value=$('#l-mail').value;openAuth(true)});
+$('#lead')?.addEventListener('submit',e=>{e.preventDefault();$('#auth-email').value=$('#l-mail').value;openAuth(true)});
 $('#new').addEventListener('click',()=>edit(null));$('#f-cancel').addEventListener('click',()=>$('#ed').hidden=true);
 $('#f-photo').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,520/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);photo=c.toDataURL('image/jpeg',.72);$('#f-prev').src=photo;$('#f-prev').hidden=false};im.src=r.result};r.readAsDataURL(f)});
 $('#ed').addEventListener('submit',async e=>{
@@ -109,7 +109,7 @@ document.addEventListener('click',async e=>{
  if(d.add&&admin){const {error}=await sb.from('clients').update({credits:undefined}).eq('user_id',d.user);if(error)throw error;toast('Recharge à finaliser depuis administration sécurisée')}
  }catch(err){toast(err.message||'Une erreur est survenue')}
 });
-$('#f-ai').addEventListener('click',()=>toast('La rédaction assistée IA sera activée après le branchement du service IA.'));
+$('#f-ai')?.addEventListener('click',()=>toast('La rédaction assistée IA sera activée après le branchement du service IA.'));
 $('#m-go').addEventListener('click',()=>toast('La rédaction assistée IA sera activée après le branchement du service IA.'));
 $('#m-copy').addEventListener('click',async()=>{if($('#m-out').value)await navigator.clipboard.writeText($('#m-out').value);toast('Réponse copiée')});
 (async()=>{if(!sb){status('Connexion indisponible : bibliothèque Supabase non chargée.',true);return}const {data:{session}}=await sb.auth.getSession();if(session){user=session.user;await load()}else status('Bienvenue sur Pubposter. Créez votre compte pour commencer.');sb.auth.onAuthStateChange((_e,s)=>{if(s&&!user){user=s.user;load()}else if(!s&&user){user=null;route()}});route()})();
