@@ -1,19 +1,30 @@
 # Pubposter
 
-Application française pour organiser les annonces Leboncoin et Vinted.
+Interface française pour aider les vendeurs à organiser leurs annonces Leboncoin et Vinted.
 
-## Architecture actuelle
-- Projet Supabase : `pqxhylezcjpymzsdzvrl`.
-- Tables existantes : `profiles`, `clients`, `items`, avec RLS activé.
-- Authentification prévue avec Supabase Auth (e-mail + mot de passe).
-- Les crédits sont consommés côté serveur par RPC.
-- Les annonces sont stockées dans `public.items` au format JSONB, liées à leur propriétaire.
+## Contenu
+- `index.html` : page de présentation et espace vendeur responsive.
+- `app.js` : authentification Supabase, gestion des annonces, comptes, crédits et tableau de bord.
+- `admin.js` : recharge des crédits par un administrateur via une fonction SQL protégée.
+- `supabase/migrations/` : fonctions SQL de sécurité, compteurs et administration.
 
-## État du dépôt
-Le dépôt contient actuellement une page de démarrage et cette documentation. Le prototype historique (interface complète et communes françaises) est conservé dans l'archive utilisateur `Pubposter(1).zip`. Son intégration complète et ses tests de bout en bout restent à faire : le prototype dépendait des services Claude `db`, `user` et `sample`, qui doivent être remplacés par des adaptateurs autonomes.
+## Supabase
+Projet : `pqxhylezcjpymzsdzvrl` (région eu-west-1).
 
-## Publication sur les plateformes
-Pubposter prépare les annonces, copie leur texte et ouvre les interfaces de dépôt. La publication automatique n'est pas disponible sans API officielle et autorisation des plateformes.
+Tables utilisées :
+- `profiles` : profil et rôle client/admin.
+- `clients` : crédits, demandes de recharge, comptes plateformes et statistiques.
+- `items` : annonces au format JSONB, liées à leur propriétaire.
+
+RLS doit rester activé sur toutes ces tables. La création d'un compte Supabase Auth déclenche la création du profil et de la fiche client avec 10 crédits de bienvenue.
+
+## Limites de cette version
+- Les textes d'annonce et de réponse assistés par IA ne sont pas encore reliés à un fournisseur de génération.
+- Les paiements en ligne ne sont pas encore reliés à Stripe ou à un autre prestataire.
+- Pubposter prépare et organise les annonces ; l'utilisateur effectue lui-même la publication sur Leboncoin ou Vinted. Aucune publication automatique n'est revendiquée.
 
 ## Sécurité
-Ne jamais ajouter de clé Supabase `service_role` ou `sb_secret_` au dépôt. La clé publishable peut être utilisée côté navigateur uniquement avec les règles RLS actives.
+Ne jamais ajouter de clé `service_role` ou `sb_secret_` au dépôt. La clé publishable présente dans le navigateur est publique par conception et doit toujours être accompagnée de politiques RLS correctes. Les recharges administrateur sont validées côté base par `pubposter_admin_add_credits`.
+
+## Déploiement
+Le site est une application statique. Il peut être hébergé sur GitHub Pages, Netlify ou Vercel. Configurer ensuite les URL de redirection autorisées dans Supabase Auth.
