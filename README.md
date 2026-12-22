@@ -19,7 +19,8 @@ Tables utilisées :
 RLS doit rester activé sur toutes ces tables. La création d'un compte Supabase Auth déclenche la création du profil et de la fiche client avec 10 crédits de bienvenue.
 
 ## Limites de cette version
-- Les textes d'annonce et de réponse assistés par IA ne sont pas encore reliés à un fournisseur de génération.
+- L’agent photo et l’amélioration de titre utilisent les fonctions Edge `listing-agent` et `rewrite-listing-title`.
+- La réponse aux acheteurs utilise `buyer-reply` avec le secret serveur `OPENAI_API_KEY`.
 - Les paiements en ligne ne sont pas encore reliés à Stripe ou à un autre prestataire.
 - Pubposter prépare et organise les annonces ; l'utilisateur effectue lui-même la publication sur Leboncoin ou Vinted. Aucune publication automatique n'est revendiquée.
 
