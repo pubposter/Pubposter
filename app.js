@@ -137,7 +137,7 @@ $('#f-photo').addEventListener('change',async e=>{
 $('#ed').addEventListener('submit',async e=>{
  e.preventDefault();const plats=[...($('#f-lbc').checked?['Leboncoin']:[]),...($('#f-vinted').checked?['Vinted']:[])];if(!plats.length){toast('Choisissez au moins une plateforme');return}
  const villes=$('#f-ville-in').value.split(',').map(x=>x.trim()).filter(Boolean);
- const lbcUrl=$('#f-lbc-url').value.trim();if(lbcUrl&&!/^https:\/\/(www\.)?leboncoin\.fr\//i.test(lbcUrl)){toast('Colle un lien Leboncoin valide commençant par https://www.leboncoin.fr/');return}const x={id:editing||id(),titre:$('#f-titre').value.trim(),lbcUrl,photos,photo:photos[0]||null,prix:Number($('#f-prix').value)||0,cat:$('#f-cat').value.trim(),desc:$('#f-desc').value.trim(),plats,villes,freq:Number($('#f-freq').value),compte:$('#f-compte').value,photo,next:editing?(items.find(i=>i.id===editing)?.next||day()):day(),pubs:editing?(items.find(i=>i.id===editing)?.pubs||0):0};
+ const lbcUrl=$('#f-lbc-url').value.trim();if(lbcUrl&&!/^https:\/\/(www\.)?leboncoin\.fr\//i.test(lbcUrl)){toast('Colle un lien Leboncoin valide commençant par https://www.leboncoin.fr/');return}const x={id:editing||id(),titre:$('#f-titre').value.trim(),lbcUrl,photos,photo:photos[0]||null,prix:Number($('#f-prix').value)||0,cat:$('#f-cat').value.trim(),desc:$('#f-desc').value.trim(),plats,villes,freq:Number($('#f-freq').value),compte:$('#f-compte').value,next:editing?(items.find(i=>i.id===editing)?.next||day()):day(),pubs:editing?(items.find(i=>i.id===editing)?.pubs||0):0};
  try{$('#f-save').disabled=true;await saveItem(x);$('#ed').hidden=true;toast('Annonce enregistrée')}catch(err){toast(err.message)}finally{$('#f-save').disabled=false}
 });
 $('#cf').addEventListener('submit',async e=>{e.preventDefault();accounts.push({id:id(),nom:$('#c-nom').value.trim(),plat:$('#c-plat').value});try{await saveAccounts();$('#c-nom').value='';toast('Compte ajouté')}catch(err){toast(err.message)}});
@@ -153,7 +153,6 @@ document.addEventListener('click',async e=>{
  if(d.open){const x=items.find(x=>x.id===d.open);await navigator.clipboard.writeText(x.titre+'\n\n'+x.desc+'\n\nPrix : '+x.prix+' €');window.open(d.platform==='Vinted'?'https://www.vinted.fr/items/new':'https://www.leboncoin.fr/deposer-une-annonce','_blank','noopener');toast('Texte copié : collez-le dans la plateforme')}
  if(d.done){const x=items.find(x=>x.id===d.done);if(!x)throw new Error('Annonce introuvable.');const n=(x.plats||[]).reduce((s,p)=>s+(p==='Leboncoin'?Math.max(1,(x.villes||[]).length):1),0);const next=new Date(Date.now()+Number(x.freq||3)*86400000).toISOString().slice(0,10);const {error}=await sb.rpc('pubposter_mark_item_published',{p_item_id:x.id,p_amount:n,p_next_date:next});if(error)throw error;await load();toast(n+' crédit(s) utilisé(s) · prochaine date : '+date(next))}
  if(d.buy){const {error}=await sb.rpc('pubposter_update_client_settings',{p_comptes:null,p_demande:Number(d.buy),p_demande_at:new Date().toISOString()});if(error)throw error;await load();toast('Demande envoyée')}
- if(d.add&&admin){const {error}=await sb.from('clients').update({credits:undefined}).eq('user_id',d.user);if(error)throw error;toast('Recharge à finaliser depuis administration sécurisée')}
  }catch(err){toast(err.message||'Une erreur est survenue')}
 });
 $('#m-go').addEventListener('click',async()=>{
