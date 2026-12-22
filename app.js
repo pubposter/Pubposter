@@ -96,7 +96,7 @@ $('#auth-close').addEventListener('click',closeAuth);$('#auth-shade').addEventLi
 $('#auth-toggle').addEventListener('click',()=>setAuth($('#auth-name').hidden?'signup':'login'));
 $('#auth-form').addEventListener('submit',async e=>{
  e.preventDefault();const btn=$('#auth-submit');btn.disabled=true;const email=$('#auth-email').value.trim(),password=$('#auth-password').value;
- const r=$('#auth-name').hidden?await sb.auth.signInWithPassword({email,password}):await sb.auth.signUp({email,password,options:{data:{display_name:$('#auth-name').value.trim()}}});
+ const r=$('#auth-name').hidden?await sb.auth.signInWithPassword({email,password}):await sb.auth.signUp({email,password,options:{data:{display_name:$('#auth-name').value.trim()},emailRedirectTo:'https://pubposter.github.io/Pubposter/'}});
  btn.disabled=false;if(r.error){$('#auth-info').textContent=r.error.message;return}
  if(!r.data.session){$('#auth-info').textContent='Compte créé. Vérifiez votre e-mail pour confirmer votre adresse, puis connectez-vous.';return}
  closeAuth();user=r.data.user;await load();
