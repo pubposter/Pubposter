@@ -103,6 +103,28 @@ $('#auth-form').addEventListener('submit',async e=>{
 });
 $('#auth-out').addEventListener('click',async()=>{await sb.auth.signOut();user=null;profile=null;client=null;items=[];admin=false;$('#auth-open').hidden=false;$('#auth-out').hidden=true;location.hash='accueil';status('Déconnecté. Vos annonces en ligne restent dans votre compte.');route()});
 $('#lead')?.addEventListener('submit',e=>{e.preventDefault();$('#auth-email').value=$('#l-mail').value;openAuth(true)});
+$('#bulk-import').addEventListener('click',async()=>{
+ const file=$('#bulk-file').files?.[0];if(!file){toast('Choisis un fichier CSV.');return}
+ const btn=$('#bulk-import');btn.disabled=true;btn.textContent='Import en cours…';
+ try{
+  const raw=await file.text();
+  const first=(raw.split(/\r?\n/,1)[0]||'');
+  const sep=(first.match(/;/g)||[]).length>=(first.match(/,/g)||[]).length?';':',';
+  const parseLine=line=>{const out=[];let v='',q=false;for(let i=0;i<line.length;i++){const c=line[i];if(c==='"'&&q&&line[i+1]==='"'){v+='"';i++}else if(c==='"')q=!q;else if(c===sep&&!q){out.push(v.trim());v=''}else v+=c}out.push(v.trim());return out};
+  const lines=raw.split(/\r?\n/).filter(x=>x.trim());if(lines.length<2)throw new Error('Le CSV doit contenir une ligne de titres et au moins une annonce.');
+  const headers=parseLine(lines[0]).map(x=>x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,''));
+  const ix=(...names)=>headers.findIndex(x=>names.includes(x));
+  const ti=ix('titre','title'),pi=ix('prix','price'),di=ix('description','desc'),ci=ix('categorie','category','cat'),vi=ix('ville','city'),pl=ix('plateformes','platforms');
+  if(ti<0)throw new Error('La première colonne doit être « titre ».');
+  const rows=lines.slice(1).map(parseLine).filter(r=>r.some(Boolean)).map(r=>({id:id(),titre:(r[ti]||'').trim(),prix:Math.max(0,Number((r[pi]||'0').replace(',','.'))||0),desc:r[di]||'',cat:r[ci]||'',villes:vi>=0&&r[vi]?[r[vi]]:[],plats:pl>=0&&r[pl]?r[pl].split(/[|/]/).map(x=>x.trim()).filter(x=>['Leboncoin','Vinted'].includes(x)):['Leboncoin'],photos:[],photo:null,freq:3,compte:'',next:day(),pubs:0})).filter(x=>x.titre);
+  if(!rows.length)throw new Error('Aucune annonce avec un titre valide.');
+  if(rows.length>100)throw new Error('Maximum 100 annonces par import.');
+  const payload=rows.map(x=>({id:x.id,user_id:user.id,data:x,updated_at:new Date().toISOString()}));
+  const {error}=await sb.from('items').upsert(payload);if(error)throw error;
+  await load();$('#bulk-file').value='';toast(rows.length+' annonces importées dans Pubposter.');
+ }catch(err){toast(err.message||'Échec de l’import CSV.')}
+ finally{btn.disabled=false;btn.textContent='Importer les annonces CSV'}
+});
 $('#new').addEventListener('click',()=>edit(null));$('#f-cancel').addEventListener('click',()=>$('#ed').hidden=true);
 $('#f-agent').addEventListener('click',async()=>{
  let image=photos[0];
