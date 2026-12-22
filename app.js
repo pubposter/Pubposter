@@ -156,22 +156,19 @@ document.addEventListener('click',async e=>{
  if(d.add&&admin){const {error}=await sb.from('clients').update({credits:undefined}).eq('user_id',d.user);if(error)throw error;toast('Recharge à finaliser depuis administration sécurisée')}
  }catch(err){toast(err.message||'Une erreur est survenue')}
 });
-$('#f-ai')?.addEventListener('click',()=>toast('La rédaction assistée IA sera activée après le branchement du service IA.'));
-$('#m-go').addEventListener('click',()=>{
+$('#m-go').addEventListener('click',async()=>{
  const raw=$('#m-msg').value.trim(), item=items.find(x=>x.id===$('#m-item').value);
  if(!raw){toast('Collez d’abord le message de l’acheteur.');return}
  if(!item){toast('Sélectionnez une annonce.');return}
- const msg=raw.toLowerCase(), min=Number($('#m-min').value), tel=$('#m-tel').value.trim();
- let answer='Bonjour, oui, '+item.titre+' est toujours disponible.';
- if(/disponible|encore en vente|toujours/.test(msg)) answer='Bonjour, oui, '+item.titre+' est toujours disponible.';
- if(/envoi|livraison|expédi|poste/.test(msg)) answer+=' Je peux procéder à un envoi via la plateforme.';
- if(/remise|négoci|dernier prix|baisse|moins cher/.test(msg)){
-   answer+=' Pour le prix, '+(min>0?'je peux descendre jusqu’à '+min+' € au minimum.':'je peux éventuellement étudier une proposition raisonnable.') ;
- } else answer+=' Le prix est de '+item.prix+' €.';
- if(/main propre|venir chercher|récupér/.test(msg)) answer+=' Une remise en main propre peut être organisée selon nos disponibilités.';
- if(tel) answer+=' Vous pouvez me joindre au '+tel+'.';
- answer+=' N’hésitez pas si vous avez une autre question. Bonne journée !';
- $('#m-out').value=answer;
+ const minRaw=$('#m-min').value.trim(), min=minRaw===''?null:Number(minRaw);
+ if(min!==null&&(!Number.isFinite(min)||min<0||min>Number(item.prix))){toast('Le prix minimum doit être compris entre 0 et le prix affiché.');return}
+ const btn=$('#m-go');btn.disabled=true;btn.textContent='✨ Préparation avec l’IA…';$('#m-out').value='';
+ try{
+  const {data,error}=await sb.functions.invoke('buyer-reply',{body:{buyer_message:raw,title:item.titre,description:item.desc,price:Number(item.prix),minimum_price:min}});
+  if(error)throw error;if(data?.error)throw new Error(data.error);if(!data?.reply)throw new Error('Aucune réponse reçue.');
+  $('#m-out').value=data.reply;toast('Réponse préparée. Relis-la avant de l’envoyer.');
+ }catch(err){toast(err.message||'Impossible de préparer la réponse IA.')}
+ finally{btn.disabled=false;btn.textContent='✨ Préparer une réponse avec l’IA'}
 });
 $('#m-copy').addEventListener('click',async()=>{if($('#m-out').value)await navigator.clipboard.writeText($('#m-out').value);toast('Réponse copiée')});
 (async()=>{if(!sb){status('Connexion indisponible : bibliothèque Supabase non chargée.',true);return}const {data:{session}}=await sb.auth.getSession();if(session){user=session.user;await load()}else status('Bienvenue sur Pubposter. Créez votre compte pour commencer.');sb.auth.onAuthStateChange((_e,s)=>{if(s&&!user){user=s.user;load()}else if(!s&&user){user=null;route()}});route()})();
